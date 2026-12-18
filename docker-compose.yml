@@ -31,6 +31,9 @@ services:
   app:
     #zamjenjuje docker build, izgradi image iz mape app
     build: ./app
+    #uvijek pokreni 3 kopije, pa vise ne treba --scale app=3
+    deploy:
+      replicas: 3
     #upute za Traefik
     labels:
       #ukljuci ovaj kontejner
@@ -41,3 +44,9 @@ services:
       - "traefik.http.routers.app.entrypoints=web"
       #promet salji na port 5000 u kontejneru, tamo slusa gunicorn
       - "traefik.http.services.app.loadbalancer.server.port=5000"
+      #adresa na kojoj Traefik provjerava je li kopija ziva
+      - "traefik.http.services.app.loadbalancer.healthcheck.path=/health"
+      #provjerava svake 2 sekunde
+      - "traefik.http.services.app.loadbalancer.healthcheck.interval=2s"
+      #ako ne odgovori za 1 sekundu, ne salji joj promet
+      - "traefik.http.services.app.loadbalancer.healthcheck.timeout=1s"
