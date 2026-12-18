@@ -1,12 +1,43 @@
-#ime projekta, kontejner se zove rateit-app-1
-name: rateit 
+#ime projekta, kontejneri se zovu rateit-traefik-1, rateit-app-1...
+name: rateit
 
 #popis svega sto se pokrece
 services:
-  #nasa Flask aplikacija
-  app:
-  #zamjenjuje docker build, izgradi image iz mape app
-    build: ./app
-    #zamjenjuje -p 5000:5000, lijevo je port laptopa, a desno port u kontejneru
+  #balanser opterecenja: prima sav promet i dijeli ga na kopije aplikacije
+  traefik:
+    #gotov image s interneta, zato nema build
+    image: traefik:v3.6
+    #postavke s kojima se Traefik pokrece
+    command:
+      #sam pronalazi kontejnere tako da pita Docker
+      - "--providers.docker=true"
+      #uzima samo kontejnere koji imaju traefik.enable=true
+      - "--providers.docker.exposedbydefault=false"
+      #ulaz za promet zove se web i slusa na portu 80 u kontejneru
+      - "--entrypoints.web.address=:80"
+      #ukljucuje nadzornu plocu bez lozinke, samo za razvoj
+      - "--api.insecure=true"
+    #lijevo je port laptopa, a desno port u kontejneru
     ports:
-      - "5000:5000"
+      #aplikacija: http://localhost:8000
+      - "8000:80"
+      #nadzorna ploca: http://localhost:8080
+      - "8080:8080"
+    #preko ove datoteke Traefik pita Docker sto je pokrenuto, ro = samo citanje
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  #nasa Flask aplikacija, nema ports jer do nje dolazimo samo kroz Traefik
+  app:
+    #zamjenjuje docker build, izgradi image iz mape app
+    build: ./app
+    #upute za Traefik
+    labels:
+      #ukljuci ovaj kontejner
+      - "traefik.enable=true"
+      #salji mi sve adrese koje pocinju s /
+      - "traefik.http.routers.app.rule=PathPrefix(`/`)"
+      #primaj promet kroz ulaz web (definiran gore kod Traefika)
+      - "traefik.http.routers.app.entrypoints=web"
+      #promet salji na port 5000 u kontejneru, tamo slusa gunicorn
+      - "traefik.http.services.app.loadbalancer.server.port=5000"
