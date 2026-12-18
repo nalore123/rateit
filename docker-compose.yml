@@ -1,0 +1,12 @@
+#ime projekta, kontejner se zove rateit-app-1
+name: rateit 
+
+#popis svega sto se pokrece
+services:
+  #nasa Flask aplikacija
+  app:
+  #zamjenjuje docker build, izgradi image iz mape app
+    build: ./app
+    #zamjenjuje -p 5000:5000, lijevo je port laptopa, a desno port u kontejneru
+    ports:
+      - "5000:5000"
