@@ -51,6 +51,35 @@ services:
       #ako ne odgovori za 1 sekundu, ne salji joj promet
       - "traefik.http.services.app.loadbalancer.healthcheck.timeout=1s"
   
+  #prvi cvor baze, sva tri cuvaju iste podatke
+  mongo1:
+    #gotov image MongoDB-a
+    image: mongo:8.0
+    #rs0 = ime grupe cvorova, bind_ip_all = ostali cvorovi i aplikacija smiju mu pristupiti
+    #zadnja dva dijela ogranicavaju predmemoriju na 0.25 GB jer laptop nema puno RAM-a
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.25"]
+    volumes:
+      #podaci ostaju sacuvani i kad se kontejner obrise
+      - mongo1-data:/data/db
+      #nase skripte iz mape mongo, ro = samo citanje
+      - ./mongo:/scripts:ro
+
+  #drugi cvor, sve isto osim imena i mjesta za podatke
+  mongo2:
+    image: mongo:8.0
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.25"]
+    volumes:
+      - mongo2-data:/data/db
+      - ./mongo:/scripts:ro
+
+  #treci cvor
+  mongo3:
+    image: mongo:8.0
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--wiredTigerCacheSizeGB", "0.25"]
+    volumes:
+      - mongo3-data:/data/db
+      - ./mongo:/scripts:ro
+
   #alat koji stvara lazne podatke, ne pokrece se s docker compose up
   seed:
     build: ./seed
@@ -58,3 +87,9 @@ services:
     #podaci se spremaju u mapu data na laptopu
     volumes:
       - ./data:/data
+
+#popis mjesta na kojima baze cuvaju podatke
+volumes:
+  mongo1-data:
+  mongo2-data:
+  mongo3-data:
