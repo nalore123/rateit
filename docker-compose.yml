@@ -50,3 +50,11 @@ services:
       - "traefik.http.services.app.loadbalancer.healthcheck.interval=2s"
       #ako ne odgovori za 1 sekundu, ne salji joj promet
       - "traefik.http.services.app.loadbalancer.healthcheck.timeout=1s"
+  
+  #alat koji stvara lazne podatke, ne pokrece se s docker compose up
+  seed:
+    build: ./seed
+    profiles: ["tools"]
+    #podaci se spremaju u mapu data na laptopu
+    volumes:
+      - ./data:/data
