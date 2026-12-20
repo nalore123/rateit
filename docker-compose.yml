@@ -31,6 +31,9 @@ services:
   app:
     #zamjenjuje docker build, izgradi image iz mape app
     build: ./app
+    #adresa baze, navedena su sva tri cvora da se uvijek pronade glavni
+    environment:
+      MONGO_URI: mongodb://mongo1,mongo2,mongo3/?replicaSet=rs0
     #uvijek pokreni 3 kopije, pa vise ne treba --scale app=3
     deploy:
       replicas: 3

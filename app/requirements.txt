@@ -1,3 +1,4 @@
 flask==3.0.3 #sluzi za pisanje aplikacije
 gunicorn==22.0.0 #posluzitelj koji pokrece app
+pymongo==4.10.1 #sluzi za komunikaciju izmedu Pythona i MongoDB-a
 

@@ -1,0 +1,17 @@
+{% extends "osnova.html" %}
+{% block sadrzaj %}
+<h2>{{ film.naziv }} ({{ film.godina }})</h2>
+<p>{{ film.zanrovi | join(", ") }}</p>
+<p>{{ film.opis }}</p>
+<p>Prosječna ocjena: <b>{{ film.prosjek }}</b> (broj ocjena: {{ film.broj_ocjena }})</p>
+
+<h3>Najnovije recenzije</h3>
+{% for recenzija in recenzije %}
+<p>
+  <b>{{ recenzija.korisnik }}</b>, ocjena {{ recenzija.ocjena }}, {{ recenzija.vrijeme.strftime("%d.%m.%Y.") }}<br>
+  {{ recenzija.tekst }}
+</p>
+{% else %}
+<p>Još nema recenzija.</p>
+{% endfor %}
+{% endblock %}

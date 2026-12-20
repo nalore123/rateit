@@ -1,0 +1,21 @@
+{% extends "osnova.html" %}
+{% block sadrzaj %}
+<h2>Filmovi</h2>
+<table>
+  <tr><th>Naziv</th><th>Godina</th><th>Žanrovi</th><th>Prosjek</th><th>Broj ocjena</th></tr>
+  {% for film in filmovi %}
+  <tr>
+    <td><a href="/film/{{ film._id }}">{{ film.naziv }}</a></td>
+    <td>{{ film.godina }}</td>
+    <td>{{ film.zanrovi | join(", ") }}</td>
+    <td>{{ film.prosjek }}</td>
+    <td>{{ film.broj_ocjena }}</td>
+  </tr>
+  {% endfor %}
+</table>
+<p>
+  {% if stranica > 1 %}<a href="/?stranica={{ stranica - 1 }}">Prethodna</a>{% endif %}
+  Stranica {{ stranica }}
+  {% if ima_sljedecu %}<a href="/?stranica={{ stranica + 1 }}">Sljedeća</a>{% endif %}
+</p>
+{% endblock %}
