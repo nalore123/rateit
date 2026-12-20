@@ -1,5 +1,6 @@
 import os
 import socket
+from datetime import datetime, timezone
 
 from flask import Flask, abort, redirect, render_template, request, session
 from pymongo import DESCENDING, MongoClient
@@ -7,7 +8,6 @@ from pymongo.errors import DuplicateKeyError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 app = Flask(__name__)
-
 #tajni kljuc za potpisivanje kolacica, isti na sve tri kopije
 app.secret_key = os.environ["SECRET_KEY"]
 
@@ -49,7 +49,51 @@ def film(film_id):
     recenzije = list(
         baza["recenzije"].find({"film_id": film_id}).sort("vrijeme", DESCENDING).limit(10)
     )
-    return render_template("film.html", film=film, recenzije=recenzije)
+    #ako je korisnik prijavljen, pronadi njegovu recenziju da je moze urediti
+    moja = None
+    if "korisnik" in session:
+        moja = baza["recenzije"].find_one({"film_id": film_id, "korisnik": session["korisnik"]})
+    return render_template("film.html", film=film, recenzije=recenzije, moja=moja)
+
+
+#racuna prosjek i broj ocjena iz svih recenzija filma i sprema ih uz film
+def izracunaj_prosjek(film_id):
+    rezultat = list(
+        baza["recenzije"].aggregate([
+            {"$match": {"film_id": film_id}},
+            {"$group": {"_id": None, "prosjek": {"$avg": "$ocjena"}, "broj": {"$sum": 1}}},
+        ])
+    )[0]
+    baza["filmovi"].update_one(
+        {"_id": film_id},
+        {"$set": {"prosjek": round(rezultat["prosjek"], 2), "broj_ocjena": rezultat["broj"]}},
+    )
+
+
+#sprema novu recenziju ili mijenja postojecu
+@app.post("/film/<int:film_id>/recenzija")
+def spremi_recenziju(film_id):
+    if "korisnik" not in session:
+        return redirect("/prijava")
+    #baza sama ne provjerava postoji li film, pa to radi aplikacija
+    if baza["filmovi"].find_one({"_id": film_id}) is None:
+        abort(404)
+    ocjena = request.form.get("ocjena", type=int)
+    if ocjena is None or not 1 <= ocjena <= 10:
+        abort(400, "Ocjena mora biti cijeli broj od 1 do 10.")
+    baza["recenzije"].update_one(
+        {"film_id": film_id, "korisnik": session["korisnik"]},
+        {"$set": {
+            "ocjena": ocjena,
+            #tekst nije obavezan, cuvamo najvise 1000 znakova
+            "tekst": request.form.get("tekst", "").strip()[:1000],
+            "vrijeme": datetime.now(timezone.utc),
+        }},
+        #upsert: ako recenzija ne postoji, dodaj je, inace promijeni postojecu
+        upsert=True,
+    )
+    izracunaj_prosjek(film_id)
+    return redirect(f"/film/{film_id}")
 
 
 #registracija novog korisnika

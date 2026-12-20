@@ -5,6 +5,18 @@
 <p>{{ film.opis }}</p>
 <p>Prosječna ocjena: <b>{{ film.prosjek }}</b> (broj ocjena: {{ film.broj_ocjena }})</p>
 
+{% if session.korisnik %}
+<h3>{{ "Uredi svoju recenziju" if moja else "Ocijeni film" }}</h3>
+<form method="post" action="/film/{{ film._id }}/recenzija">
+  <p><label>Ocjena (1–10) <input name="ocjena" type="number" min="1" max="10" required value="{{ moja.ocjena if moja else '' }}"></label></p>
+  <p><label>Recenzija (nije obavezna)<br>
+    <textarea name="tekst" rows="4" cols="50" maxlength="1000">{{ moja.tekst if moja else '' }}</textarea></label></p>
+  <button>Spremi</button>
+</form>
+{% else %}
+<p><a href="/prijava">Prijavi se</a> da ocijeniš film.</p>
+{% endif %}
+
 <h3>Najnovije recenzije</h3>
 {% for recenzija in recenzije %}
 <p>
