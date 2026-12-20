@@ -3,7 +3,7 @@
 <h2>{{ film.naziv }} ({{ film.godina }})</h2>
 <p>{{ film.zanrovi | join(", ") }}</p>
 <p>{{ film.opis }}</p>
-<p>Prosječna ocjena: <b>{{ film.prosjek }}</b> (broj ocjena: {{ film.broj_ocjena }})</p>
+<p class="prosjek">Prosječna ocjena: <b>{{ film.prosjek }}</b> (broj ocjena: {{ film.broj_ocjena }})</p>
 
 {% if session.korisnik %}
 <h3>{{ "Uredi svoju recenziju" if moja else "Ocijeni film" }}</h3>
@@ -19,7 +19,7 @@
 
 <h3>Najnovije recenzije</h3>
 {% for recenzija in recenzije %}
-<p>
+<p class="recenzija">
   <b>{{ recenzija.korisnik }}</b>, ocjena {{ recenzija.ocjena }}, {{ recenzija.vrijeme.strftime("%d.%m.%Y.") }}<br>
   {{ recenzija.tekst }}
 </p>

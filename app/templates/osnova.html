@@ -2,18 +2,24 @@
 <html lang="hr">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RateIt</title>
+  <link rel="stylesheet" href="/static/stil.css">
 </head>
 <body>
-  <h1><a href="/">RateIt</a></h1>
-  {% if session.korisnik %}
-  <form method="post" action="/odjava">
-    Prijavljen korisnik: <b>{{ session.korisnik }}</b>
-    <button>Odjava</button>
-  </form>
-  {% else %}
-  <p><a href="/prijava">Prijava</a> | <a href="/registracija">Registracija</a></p>
-  {% endif %}
-  {% block sadrzaj %}{% endblock %}
+  <header>
+    <h1><a href="/">RateIt</a></h1>
+    {% if session.korisnik %}
+    <form method="post" action="/odjava">
+      Prijavljen korisnik: <b>{{ session.korisnik }}</b>
+      <button>Odjava</button>
+    </form>
+    {% else %}
+    <div><a href="/prijava">Prijava</a> | <a href="/registracija">Registracija</a></div>
+    {% endif %}
+  </header>
+  <main>
+    {% block sadrzaj %}{% endblock %}
+  </main>
 </body>
 </html>
