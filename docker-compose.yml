@@ -31,6 +31,8 @@ services:
   app:
     #zamjenjuje docker build, izgradi image iz mape app
     build: ./app
+    #koliko procesora smije koristiti jedna kopija, 0 = bez ogranicenja
+    cpus: ${APP_CPUS:-0}
     #adresa baze, navedena su sva tri cvora da se uvijek pronade glavni
     environment:
       MONGO_URI: mongodb://mongo1,mongo2,mongo3/?replicaSet=rs0
@@ -104,6 +106,15 @@ services:
       #zahtjevi idu kroz Traefik, kao i kod pravih korisnika
       APP_URL: http://traefik
       MONGO_URI: mongodb://mongo1,mongo2,mongo3/?replicaSet=rs0
+
+  #apache bench, alat koji salje puno zahtjeva i mjeri brzinu
+  ab:
+    #gotov image s vjezbi, u njemu je i alat ab
+    image: httpd:2.4-alpine
+    #ne pokrece se s docker compose up
+    profiles: ["tools"]
+    #umjesto web posluzitelja pokreni alat ab
+    entrypoint: ["ab"]
 
 #popis mjesta na kojima baze cuvaju podatke
 volumes:
