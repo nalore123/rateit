@@ -1,0 +1,10 @@
+{% extends "osnova.html" %}
+{% block sadrzaj %}
+<h2>{{ naslov }}</h2>
+{% if greska %}<p>{{ greska }}</p>{% endif %}
+<form method="post">
+  <p><label>Korisničko ime <input name="ime" required></label></p>
+  <p><label>Lozinka <input name="lozinka" type="password" required></label></p>
+  <button>{{ naslov }}</button>
+</form>
+{% endblock %}

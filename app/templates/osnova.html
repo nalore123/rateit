@@ -6,6 +6,14 @@
 </head>
 <body>
   <h1><a href="/">RateIt</a></h1>
+  {% if session.korisnik %}
+  <form method="post" action="/odjava">
+    Prijavljen korisnik: <b>{{ session.korisnik }}</b>
+    <button>Odjava</button>
+  </form>
+  {% else %}
+  <p><a href="/prijava">Prijava</a> | <a href="/registracija">Registracija</a></p>
+  {% endif %}
   {% block sadrzaj %}{% endblock %}
 </body>
 </html>
