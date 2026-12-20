@@ -95,6 +95,15 @@ services:
     #podaci se spremaju u mapu data na laptopu
     volumes:
       - ./data:/data
+  
+  #testovi, ne pokrecu se s docker compose up
+  test:
+    build: ./testovi
+    profiles: ["tools"]
+    environment:
+      #zahtjevi idu kroz Traefik, kao i kod pravih korisnika
+      APP_URL: http://traefik
+      MONGO_URI: mongodb://mongo1,mongo2,mongo3/?replicaSet=rs0
 
 #popis mjesta na kojima baze cuvaju podatke
 volumes:
