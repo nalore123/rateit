@@ -84,6 +84,9 @@ services:
   seed:
     build: ./seed
     profiles: ["tools"]
+    #adresa baze, navedena su sva tri cvora da se uvijek pronade glavni
+    environment:
+      MONGO_URI: mongodb://mongo1,mongo2,mongo3/?replicaSet=rs0
     #podaci se spremaju u mapu data na laptopu
     volumes:
       - ./data:/data

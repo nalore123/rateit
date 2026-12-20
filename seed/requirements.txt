@@ -1,1 +1,2 @@
 faker==30.8.2 #sluzi za generiranje testnih podataka
+pymongo==4.10.1 #sluzi za komunikaciju izmedu Pythona i MongoDB-a
