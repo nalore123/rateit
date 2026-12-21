@@ -38,6 +38,10 @@ services:
       MONGO_URI: mongodb://mongo1,mongo2,mongo3/?replicaSet=rs0
       #isti kljuc na sve tri kopije, da prijava vrijedi koja god odgovori
       SECRET_KEY: rateit-kljuc-samo-za-razvoj
+      #adresa RabbitMQ-a unutar Docker mreze, s korisnikom i lozinkom
+      RABBITMQ_URL: amqp://rateit:rateit-lozinka@rabbitmq:5672/%2F
+      #1 = prosjek racuna worker (asinkrono), 0 = aplikacija odmah (sinkrono)
+      ASINKRONO: ${ASINKRONO:-1}
     #uvijek pokreni 3 kopije, pa vise ne treba --scale app=3
     deploy:
       replicas: 3
@@ -87,6 +91,40 @@ services:
       - mongo3-data:/data/db
       - ./mongo:/scripts:ro
 
+  #posrednik poruka: aplikacija ostavlja poruke, worker ih preuzima
+  rabbitmq:
+    #verzija s web sucelјem za pregled redova
+    image: rabbitmq:4.1-management
+    #ime cvora mora ostati isto, inace se podaci iz volumena ne vide
+    hostname: rabbit
+    environment:
+      RABBITMQ_DEFAULT_USER: rateit
+      RABBITMQ_DEFAULT_PASS: rateit-lozinka
+    ports:
+      #web sucelje: http://localhost:15672
+      - "15672:15672"
+    volumes:
+      #redovi i poruke prezive gasenje kontejnera
+      - rabbitmq-data:/var/lib/rabbitmq
+    #Docker provjerava je li RabbitMQ spreman
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  #program koji u pozadini racuna prosjek ocjena
+  worker:
+    build: ./worker
+    environment:
+      MONGO_URI: mongodb://mongo1,mongo2,mongo3/?replicaSet=rs0
+      RABBITMQ_URL: amqp://rateit:rateit-lozinka@rabbitmq:5672/%2F
+    #pokreni ga tek kad je RabbitMQ spreman
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    #ako se srusi, Docker ga sam ponovno pokrene
+    restart: unless-stopped
+
   #alat koji stvara lazne podatke, ne pokrece se s docker compose up
   seed:
     build: ./seed
@@ -121,3 +159,6 @@ volumes:
   mongo1-data:
   mongo2-data:
   mongo3-data:
+  rabbitmq-data:
+
+  

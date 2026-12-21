@@ -1,11 +1,14 @@
 import os
 import socket
 from datetime import datetime, timezone
+import json
+import pika
 
 from flask import Flask, abort, redirect, render_template, request, session
 from pymongo import DESCENDING, MongoClient
 from pymongo.errors import DuplicateKeyError
 from werkzeug.security import check_password_hash, generate_password_hash
+from pika.exceptions import AMQPError
 
 app = Flask(__name__)
 #tajni kljuc za potpisivanje kolacica, isti na sve tri kopije
@@ -13,6 +16,49 @@ app.secret_key = os.environ["SECRET_KEY"]
 
 #veza s bazom, adresa dolazi iz docker-compose.yml
 baza = MongoClient(os.environ["MONGO_URI"])["rateit"]
+
+#adresa RabbitMQ-a i nacin izracuna prosjeka dolaze iz docker-compose.yml
+RABBITMQ_URL = os.environ["RABBITMQ_URL"]
+#1 = prosjek racuna worker u pozadini, 0 = aplikacija ga racuna odmah
+ASINKRONO = os.environ.get("ASINKRONO", "1") == "1"
+
+#otvorena veza s RabbitMQ-om, jedna po procesu aplikacije
+_kanal = None
+
+
+def kanal():
+    #veza se otvara samo prvi put ili ako je prekinuta
+    global _kanal
+    if _kanal is None or _kanal.is_closed:
+        veza = pika.BlockingConnection(pika.URLParameters(RABBITMQ_URL))
+        _kanal = veza.channel()
+        #exchange salje svaku poruku u sve redove koji su na njega vezani
+        _kanal.exchange_declare("recenzije", exchange_type="fanout", durable=True)
+        #red iz kojeg worker uzima poruke za izracun prosjeka
+        _kanal.queue_declare("prosjek", durable=True)
+        _kanal.queue_bind("prosjek", "recenzije")
+        #RabbitMQ potvrduje svaku poruku, pa znamo da je stvarno primljena
+        _kanal.confirm_delivery()
+    return _kanal
+
+
+def objavi(poruka):
+    #ako je veza u medjuvremenu prekinuta, pokusaj jos jednom s novom
+    global _kanal
+    for pokusaj in range(2):
+        try:
+            kanal().basic_publish(
+                exchange="recenzije",
+                routing_key="",
+                body=json.dumps(poruka),
+                #delivery_mode=2: poruka se sprema na disk i prezivi ponovno pokretanje
+                properties=pika.BasicProperties(delivery_mode=2, content_type="application/json"),
+            )
+            return
+        except AMQPError:
+            _kanal = None
+    raise RuntimeError("RabbitMQ nije dostupan")
+
 
 #koliko filmova prikazujemo na jednoj stranici
 PO_STRANICI = 20
@@ -92,7 +138,23 @@ def spremi_recenziju(film_id):
         #upsert: ako recenzija ne postoji, dodaj je, inace promijeni postojecu
         upsert=True,
     )
-    izracunaj_prosjek(film_id)
+
+    if ASINKRONO:
+        recenzija = baza["recenzije"].find_one({"film_id": film_id, "korisnik": session["korisnik"]})
+        try:
+            #poruka sadrzi cijelu recenziju, jer je treba i Elasticsearch
+            objavi({
+                "film_id": film_id,
+                "korisnik": recenzija["korisnik"],
+                "ocjena": recenzija["ocjena"],
+                "tekst": recenzija["tekst"],
+                "vrijeme": recenzija["vrijeme"].isoformat(),
+            })
+        except RuntimeError:
+            #ako RabbitMQ ne radi, prosjek racunamo odmah, da ne ostane netocan
+            izracunaj_prosjek(film_id)
+    else:
+        izracunaj_prosjek(film_id)
     return redirect(f"/film/{film_id}")
 
 
