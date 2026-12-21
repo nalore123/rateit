@@ -144,6 +144,8 @@ services:
       #zahtjevi idu kroz Traefik, kao i kod pravih korisnika
       APP_URL: http://traefik
       MONGO_URI: mongodb://mongo1,mongo2,mongo3/?replicaSet=rs0
+      #nacin rada se samo ispisuje u rezultatu mjerenja
+      ASINKRONO: ${ASINKRONO:-1}
 
   #apache bench, alat koji salje puno zahtjeva i mjeri brzinu
   ab:
