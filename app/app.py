@@ -109,11 +109,10 @@ def izracunaj_prosjek(film_id):
             {"$match": {"film_id": film_id}},
             {"$group": {"_id": None, "prosjek": {"$avg": "$ocjena"}, "broj": {"$sum": 1}}},
         ])
-    )[0]
-    baza["filmovi"].update_one(
-        {"_id": film_id},
-        {"$set": {"prosjek": round(rezultat["prosjek"], 2), "broj_ocjena": rezultat["broj"]}},
     )
+    #ako film nema recenzija, prosjek je 0
+    prosjek, broj = (round(rezultat[0]["prosjek"], 2), rezultat[0]["broj"]) if rezultat else (0, 0)
+    baza["filmovi"].update_one({"_id": film_id}, {"$set": {"prosjek": prosjek, "broj_ocjena": broj}})
 
 
 #sprema novu recenziju ili mijenja postojecu

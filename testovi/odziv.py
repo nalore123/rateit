@@ -5,6 +5,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import requests
+from pymongo import MongoClient
 
 #adresa aplikacije dolazi iz docker-compose.yml
 APP_URL = os.environ.get("APP_URL", "http://traefik")
@@ -64,3 +65,19 @@ print(f"prosjecno vrijeme: {statistics.mean(vremena):.1f} ms")
 print(f"medijan (50%): {postoci[49]:.1f} ms")
 print(f"95%: {postoci[94]:.1f} ms")
 print(f"99%: {postoci[98]:.1f} ms")
+
+#vrati bazu u stanje prije mjerenja: obrisi testne recenzije i korisnike
+baza = MongoClient(os.environ["MONGO_URI"])["rateit"]
+SAMO_MJERENJE = {"$regex": "^mjerenje"}
+filmovi = baza["recenzije"].distinct("film_id", {"korisnik": SAMO_MJERENJE})
+baza["recenzije"].delete_many({"korisnik": SAMO_MJERENJE})
+baza["korisnici"].delete_many({"_id": SAMO_MJERENJE})
+#ponovno izracunaj prosjek filmova koje su testni korisnici ocijenili
+for film_id in filmovi:
+    rezultat = list(baza["recenzije"].aggregate([
+        {"$match": {"film_id": film_id}},
+        {"$group": {"_id": None, "prosjek": {"$avg": "$ocjena"}, "broj": {"$sum": 1}}},
+    ]))
+    prosjek, broj = (round(rezultat[0]["prosjek"], 2), rezultat[0]["broj"]) if rezultat and rezultat[0]["prosjek"] is not None else (0, 0)
+    baza["filmovi"].update_one({"_id": film_id}, {"$set": {"prosjek": prosjek, "broj_ocjena": broj}})
+print(f"testni podaci su obrisani, prosjek ponovno izracunat za {len(filmovi)} filmova")

@@ -93,7 +93,7 @@ services:
 
   #posrednik poruka: aplikacija ostavlja poruke, worker ih preuzima
   rabbitmq:
-    #verzija s web sucelјem za pregled redova
+    #verzija s web suceljem za pregled redova
     image: rabbitmq:4.1-management
     #ime cvora mora ostati isto, inace se podaci iz volumena ne vide
     hostname: rabbit

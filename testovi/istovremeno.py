@@ -1,5 +1,6 @@
 import os
 import random
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import requests
@@ -47,6 +48,13 @@ def spremljeno_stanje():
     film = baza["filmovi"].find_one({"_id": FILM})
     return film["prosjek"], film["broj_ocjena"]
 
+def pricekaj_prosjek(stvarno):
+    #u asinkronom nacinu prosjek racuna worker s malim zakasnjenjem, pa ga cekamo najvise 10 sekundi
+    pocetak = time.perf_counter()
+    while spremljeno_stanje() != stvarno and time.perf_counter() - pocetak < 10:
+        time.sleep(0.1)
+    return spremljeno_stanje(), time.perf_counter() - pocetak
+
 
 obrisi_recenzije()
 baza["korisnici"].delete_many({"_id": SAMO_TEST})
@@ -58,11 +66,14 @@ try:
     with ThreadPoolExecutor(ISTOVREMENO) as radnici:
         print(f"TEST 1: {KORISNIKA} korisnika ocjenjuje isti film, {KRUGOVA} krugova")
         neuspjeli = izgubljene = pogresan_prosjek = 0
+        najdulje_cekanje = 0
         for krug in range(1, KRUGOVA + 1):
             obrisi_recenzije()
             rezultati = list(radnici.map(ocijeni, korisnici))
             neuspjeli += rezultati.count(False)
-            stvarno, spremljeno = stvarno_stanje(), spremljeno_stanje()
+            stvarno = stvarno_stanje()
+            spremljeno, cekanje = pricekaj_prosjek(stvarno)
+            najdulje_cekanje = max(najdulje_cekanje, cekanje)
             izgubljene += pocetni_broj + rezultati.count(True) - stvarno[1]
             if stvarno != spremljeno:
                 pogresan_prosjek += 1
@@ -70,6 +81,7 @@ try:
         print(f"  neuspjeli zahtjevi: {neuspjeli}")
         print(f"  izgubljene recenzije: {izgubljene}")
         print(f"  krugova s pogresnim prosjekom: {pogresan_prosjek} od {KRUGOVA}")
+        print(f"  najdulje cekanje na tocan prosjek: {najdulje_cekanje:.2f} s")
 
         print("TEST 2: isti korisnik salje 50 ocjena za isti film")
         obrisi_recenzije()
