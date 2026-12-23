@@ -125,6 +125,44 @@ services:
     #ako se srusi, Docker ga sam ponovno pokrene
     restart: unless-stopped
 
+    #trazilica za pretrazivanje recenzija po tekstu
+  elasticsearch:
+    image: elasticsearch:8.17.0
+    environment:
+      #samo jedan cvor, bez trazenja ostalih clanova klastera
+      discovery.type: single-node
+      #bez lozinke i HTTPS-a, samo za razvoj
+      xpack.security.enabled: "false"
+      #laptop ima 8 GB RAM-a, pa Java smije koristiti najvise 512 MB
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports:
+      #samo za provjeru iz preglednika: http://localhost:9200
+      - "9200:9200"
+    volumes:
+      #indeks ostaje sacuvan i kad se kontejner obrise
+      - es-data:/usr/share/elasticsearch/data
+    #Docker provjerava je li Elasticsearch spreman
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -qv '\"status\":\"red\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+    #program koji u pozadini dodaje recenzije u Elasticsearch
+  indeksiranje:
+    build: ./indeksiranje
+    environment:
+      ES_URL: http://elasticsearch:9200
+      RABBITMQ_URL: amqp://rateit:rateit-lozinka@rabbitmq:5672/%2F
+    #pokreni ga tek kad su RabbitMQ i Elasticsearch spremni
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    #ako se srusi, Docker ga sam ponovno pokrene
+    restart: unless-stopped
+
   #alat koji stvara lazne podatke, ne pokrece se s docker compose up
   seed:
     build: ./seed
@@ -132,6 +170,8 @@ services:
     #adresa baze, navedena su sva tri cvora da se uvijek pronade glavni
     environment:
       MONGO_URI: mongodb://mongo1,mongo2,mongo3/?replicaSet=rs0
+      #adresa Elasticsearcha, za skriptu indeks.py
+      ES_URL: http://elasticsearch:9200
     #podaci se spremaju u mapu data na laptopu
     volumes:
       - ./data:/data
@@ -146,6 +186,8 @@ services:
       MONGO_URI: mongodb://mongo1,mongo2,mongo3/?replicaSet=rs0
       #nacin rada se samo ispisuje u rezultatu mjerenja
       ASINKRONO: ${ASINKRONO:-1}
+      #adresa Elasticsearcha, za usporedbu pretrazivanja
+      ES_URL: http://elasticsearch:9200
 
   #apache bench, alat koji salje puno zahtjeva i mjeri brzinu
   ab:
@@ -162,5 +204,6 @@ volumes:
   mongo2-data:
   mongo3-data:
   rabbitmq-data:
+  es-data:
 
   

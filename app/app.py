@@ -37,6 +37,9 @@ def kanal():
         #red iz kojeg worker uzima poruke za izracun prosjeka
         _kanal.queue_declare("prosjek", durable=True)
         _kanal.queue_bind("prosjek", "recenzije")
+        #red iz kojeg se recenzije dodaju u Elasticsearch
+        _kanal.queue_declare("pretraga", durable=True)
+        _kanal.queue_bind("pretraga", "recenzije")
         #RabbitMQ potvrduje svaku poruku, pa znamo da je stvarno primljena
         _kanal.confirm_delivery()
     return _kanal
