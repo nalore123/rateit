@@ -27,3 +27,6 @@ button { padding: 8px 16px; font: inherit; color: white; background: #0f5c7a; bo
 .prosjek { font-size: 20px; }
 .recenzija { padding: 12px 0; border-top: 1px solid #dde3e8; }
 .greska { padding: 8px 12px; color: #8a1c1c; background: #fdecec; border-radius: 4px; }
+
+/* rijeci pronadene pretrazivanjem */
+.recenzija em { font-style: normal; background: #fff3b0; }

@@ -9,6 +9,8 @@ from pymongo import DESCENDING, MongoClient
 from pymongo.errors import DuplicateKeyError
 from werkzeug.security import check_password_hash, generate_password_hash
 from pika.exceptions import AMQPError
+from elasticsearch import Elasticsearch
+from markupsafe import escape
 
 app = Flask(__name__)
 #tajni kljuc za potpisivanje kolacica, isti na sve tri kopije
@@ -21,6 +23,9 @@ baza = MongoClient(os.environ["MONGO_URI"])["rateit"]
 RABBITMQ_URL = os.environ["RABBITMQ_URL"]
 #1 = prosjek racuna worker u pozadini, 0 = aplikacija ga racuna odmah
 ASINKRONO = os.environ.get("ASINKRONO", "1") == "1"
+
+#veza s Elasticsearchom za pretrazivanje recenzija, adresa dolazi iz docker-compose.yml
+es = Elasticsearch(os.environ["ES_URL"], request_timeout=5)
 
 #otvorena veza s RabbitMQ-om, jedna po procesu aplikacije
 _kanal = None
@@ -159,6 +164,37 @@ def spremi_recenziju(film_id):
         izracunaj_prosjek(film_id)
     return redirect(f"/film/{film_id}")
 
+#pretrazivanje recenzija po tekstu u Elasticsearchu
+@app.get("/pretraga")
+def pretraga():
+    upit = request.args.get("q", "").strip()
+    rezultati, ukupno, greska = [], 0, None
+    if upit:
+        try:
+            odgovor = es.search(
+                index="recenzije",
+                query={"match": {"tekst": upit}},
+                size=20,
+                #tocan broj pogodaka i kad ih je vise od 10 000
+                track_total_hits=True,
+                #pronadene rijeci oznacavaju se s <em>, a encoder html pretvara HTML iz teksta recenzije u obican tekst
+                highlight={"encoder": "html", "fields": {"tekst": {"number_of_fragments": 0}}},
+            )
+        except Exception:
+            #ako Elasticsearch ne radi, ostatak aplikacije radi i dalje
+            greska = "Pretraživanje trenutno nije dostupno."
+        else:
+            ukupno = odgovor["hits"]["total"]["value"]
+            pogoci = odgovor["hits"]["hits"]
+            #nazive filmova dohvacamo iz MongoDB-a jednim upitom za sve pogotke
+            film_ids = list({pogodak["_source"]["film_id"] for pogodak in pogoci})
+            nazivi = {f["_id"]: f["naziv"] for f in baza["filmovi"].find({"_id": {"$in": film_ids}}, {"naziv": 1})}
+            for pogodak in pogoci:
+                recenzija = pogodak["_source"]
+                #tekst s oznacenim rijecima, a ako ga nema, obican tekst pretvoren u siguran HTML
+                isticanje = pogodak.get("highlight", {}).get("tekst", [str(escape(recenzija["tekst"]))])[0]
+                rezultati.append({**recenzija, "naziv": nazivi.get(recenzija["film_id"], "?"), "isticanje": isticanje})
+    return render_template("pretraga.html", upit=upit, rezultati=rezultati, ukupno=ukupno, greska=greska)
 
 #registracija novog korisnika
 @app.route("/registracija", methods=["GET", "POST"])

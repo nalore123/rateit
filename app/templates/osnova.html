@@ -9,6 +9,7 @@
 <body>
   <header>
     <h1><a href="/">RateIt</a></h1>
+    <nav><a href="/">Filmovi</a> | <a href="/pretraga">Pretraživanje recenzija</a></nav>
     {% if session.korisnik %}
     <form method="post" action="/odjava">
       Prijavljen korisnik: <b>{{ session.korisnik }}</b>

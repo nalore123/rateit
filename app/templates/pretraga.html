@@ -1,0 +1,21 @@
+{% extends "osnova.html" %}
+{% block sadrzaj %}
+<h2>Pretraživanje recenzija</h2>
+<form method="get" action="/pretraga">
+  <input name="q" value="{{ upit }}" placeholder="npr. touching ending" required>
+  <button>Traži</button>
+</form>
+{% if greska %}
+<p class="greska">{{ greska }}</p>
+{% elif upit %}
+<p>Pronađeno recenzija: <b>{{ ukupno }}</b>{% if ukupno > rezultati | length %}, prikazano je prvih {{ rezultati | length }}{% endif %}</p>
+{% for recenzija in rezultati %}
+<p class="recenzija">
+  <a href="/film/{{ recenzija.film_id }}"><b>{{ recenzija.naziv }}</b></a>, {{ recenzija.korisnik }}, ocjena {{ recenzija.ocjena }}<br>
+  {{ recenzija.isticanje | safe }}
+</p>
+{% else %}
+<p>Nema recenzija s traženim riječima.</p>
+{% endfor %}
+{% endif %}
+{% endblock %}
