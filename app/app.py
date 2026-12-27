@@ -1,4 +1,6 @@
 import os
+import re
+from urllib.parse import urlencode
 import socket
 from datetime import datetime, timezone
 import json
@@ -72,24 +74,53 @@ def objavi(poruka):
 PO_STRANICI = 20
 
 
-#popis filmova, najbolje ocijenjeni prvi
+#popis filmova, najbolje ocijenjeni prvi, uz filtriranje po nazivu, zanru, godini i prosjeku
 @app.get("/")
 def popis():
     #broj stranice dolazi iz adrese, npr. /?stranica=2
     stranica = max(1, request.args.get("stranica", 1, type=int))
+    #vrijednosti filtara dolaze iz obrasca na stranici, prazno polje znaci bez filtra
+    naziv = request.args.get("naziv", "").strip()
+    zanr = request.args.get("zanr", "")
+    godina_od = request.args.get("od", type=int)
+    godina_do = request.args.get("do", type=int)
+    min_prosjek = request.args.get("min", type=float)
+
+    #uvjeti se dodaju samo za popunjena polja
+    uvjeti = {}
+    if naziv:
+        #re.escape: znakovi poput ( ili * traze se kao obicni znakovi
+        uvjeti["naziv"] = {"$regex": re.escape(naziv), "$options": "i"}
+    if zanr:
+        uvjeti["zanrovi"] = zanr
+    if godina_od is not None or godina_do is not None:
+        uvjeti["godina"] = {}
+        if godina_od is not None:
+            uvjeti["godina"]["$gte"] = godina_od
+        if godina_do is not None:
+            uvjeti["godina"]["$lte"] = godina_do
+    if min_prosjek is not None:
+        uvjeti["prosjek"] = {"$gte": min_prosjek}
+
     filmovi = list(
         baza["filmovi"]
-        .find()
+        .find(uvjeti)
         .sort("prosjek", DESCENDING)
         .skip((stranica - 1) * PO_STRANICI)
         #trazimo jedan film vise, da znamo postoji li sljedeca stranica
         .limit(PO_STRANICI + 1)
     )
+    #filtri se cuvaju u poveznicama na prethodnu i sljedecu stranicu
+    filtri = urlencode({k: v for k, v in request.args.items() if k != "stranica" and v})
     return render_template(
         "popis.html",
         filmovi=filmovi[:PO_STRANICI],
         stranica=stranica,
         ima_sljedecu=len(filmovi) > PO_STRANICI,
+        #popis svih zanrova za padajuci izbornik
+        zanrovi=sorted(baza["filmovi"].distinct("zanrovi")),
+        filtri=filtri,
+        odabrano=request.args,
     )
 
 

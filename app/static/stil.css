@@ -30,3 +30,7 @@ button { padding: 8px 16px; font: inherit; color: white; background: #0f5c7a; bo
 
 /* rijeci pronadene pretrazivanjem */
 .recenzija em { font-style: normal; background: #fff3b0; }
+
+/* obrazac za filtriranje filmova */
+.filtri { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+.filtri input { width: 130px; }

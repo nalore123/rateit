@@ -1,6 +1,20 @@
 {% extends "osnova.html" %}
 {% block sadrzaj %}
 <h2>Filmovi</h2>
+<form method="get" action="/" class="filtri">
+  <input name="naziv" value="{{ odabrano.naziv }}" placeholder="Naziv">
+  <select name="zanr">
+    <option value="">Svi žanrovi</option>
+    {% for zanr in zanrovi %}
+    <option {{ "selected" if zanr == odabrano.zanr }}>{{ zanr }}</option>
+    {% endfor %}
+  </select>
+  <input name="od" type="number" value="{{ odabrano.od }}" placeholder="Godina od">
+  <input name="do" type="number" value="{{ odabrano.do }}" placeholder="Godina do">
+  <input name="min" type="number" step="0.1" min="1" max="10" value="{{ odabrano.min }}" placeholder="Najmanji prosjek">
+  <button>Filtriraj</button>
+  <a href="/">Poništi</a>
+</form>
 <table>
   <tr><th>Naziv</th><th>Godina</th><th>Žanrovi</th><th>Prosjek</th><th>Broj ocjena</th></tr>
   {% for film in filmovi %}
@@ -11,11 +25,13 @@
     <td>{{ film.prosjek }}</td>
     <td>{{ film.broj_ocjena }}</td>
   </tr>
+  {% else %}
+  <tr><td colspan="5">Nema filmova koji odgovaraju filtrima.</td></tr>
   {% endfor %}
 </table>
 <p>
-  {% if stranica > 1 %}<a href="/?stranica={{ stranica - 1 }}">Prethodna</a>{% endif %}
+  {% if stranica > 1 %}<a href="/?stranica={{ stranica - 1 }}&{{ filtri }}">Prethodna</a>{% endif %}
   Stranica {{ stranica }}
-  {% if ima_sljedecu %}<a href="/?stranica={{ stranica + 1 }}">Sljedeća</a>{% endif %}
+  {% if ima_sljedecu %}<a href="/?stranica={{ stranica + 1 }}&{{ filtri }}">Sljedeća</a>{% endif %}
 </p>
 {% endblock %}
