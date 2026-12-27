@@ -6,13 +6,15 @@ from datetime import datetime, timezone
 import json
 import pika
 
-from flask import Flask, abort, redirect, render_template, request, session
+from flask import Flask, Response, abort, redirect, render_template, request, session
 from pymongo import DESCENDING, MongoClient
 from pymongo.errors import DuplicateKeyError
 from werkzeug.security import check_password_hash, generate_password_hash
 from pika.exceptions import AMQPError
 from elasticsearch import Elasticsearch
 from markupsafe import escape
+from minio import Minio
+from minio.error import S3Error
 
 app = Flask(__name__)
 #tajni kljuc za potpisivanje kolacica, isti na sve tri kopije
@@ -28,6 +30,15 @@ ASINKRONO = os.environ.get("ASINKRONO", "1") == "1"
 
 #veza s Elasticsearchom za pretrazivanje recenzija, adresa dolazi iz docker-compose.yml
 es = Elasticsearch(os.environ["ES_URL"], request_timeout=5)
+
+#veza s MinIO-om, u kojem se cuvaju plakati filmova
+minio = Minio(
+    os.environ["MINIO_ADRESA"],
+    access_key=os.environ["MINIO_KORISNIK"],
+    secret_key=os.environ["MINIO_LOZINKA"],
+    #bez HTTPS-a, samo za razvoj
+    secure=False,
+)
 
 #otvorena veza s RabbitMQ-om, jedna po procesu aplikacije
 _kanal = None
@@ -153,6 +164,22 @@ def izracunaj_prosjek(film_id):
     prosjek, broj = (round(rezultat[0]["prosjek"], 2), rezultat[0]["broj"]) if rezultat else (0, 0)
     baza["filmovi"].update_one({"_id": film_id}, {"$set": {"prosjek": prosjek, "broj_ocjena": broj}})
 
+#plakat filma: aplikacija ga dohvaca iz MinIO-a i salje pregledniku
+@app.get("/plakat/<int:film_id>")
+def plakat(film_id):
+    film = baza["filmovi"].find_one({"_id": film_id}, {"plakat": 1})
+    if film is None or not film.get("plakat"):
+        abort(404)
+    try:
+        odgovor = minio.get_object("plakati", film["plakat"])
+        podaci = odgovor.read()
+        odgovor.close()
+        odgovor.release_conn()
+    except (S3Error, OSError):
+        #ako plakat ne postoji ili MinIO ne radi, stranica filma prikazuje se bez njega
+        abort(404)
+    #preglednik plakat cuva dan, pa ga ne trazi pri svakom otvaranju stranice
+    return Response(podaci, mimetype="image/png", headers={"Cache-Control": "max-age=86400"})
 
 #sprema novu recenziju ili mijenja postojecu
 @app.post("/film/<int:film_id>/recenzija")

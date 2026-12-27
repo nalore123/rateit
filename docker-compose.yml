@@ -44,6 +44,10 @@ services:
       ASINKRONO: ${ASINKRONO:-1}
       #adresa Elasticsearcha, za pretrazivanje recenzija
       ES_URL: http://elasticsearch:9200
+      #adresa MinIO-a i pristupni podaci, za plakate
+      MINIO_ADRESA: minio:9000
+      MINIO_KORISNIK: rateit
+      MINIO_LOZINKA: rateit-lozinka
     #uvijek pokreni 3 kopije, pa vise ne treba --scale app=3
     deploy:
       replicas: 3
@@ -165,6 +169,22 @@ services:
     #ako se srusi, Docker ga sam ponovno pokrene
     restart: unless-stopped
 
+    #objektna pohrana za plakate filmova
+  minio:
+    #sluzbene slike MinIO-a vise se ne objavljuju, pa se koristi Chainguardova
+    image: cgr.dev/chainguard/minio:latest
+    #/data je mapa s podacima, a na portu 9001 radi web sucelje
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: rateit
+      MINIO_ROOT_PASSWORD: rateit-lozinka
+    ports:
+      #web sucelje: http://localhost:9001
+      - "9001:9001"
+    volumes:
+      #plakati ostaju sacuvani i kad se kontejner obrise
+      - minio-data:/data
+
   #alat koji stvara lazne podatke, ne pokrece se s docker compose up
   seed:
     build: ./seed
@@ -174,6 +194,10 @@ services:
       MONGO_URI: mongodb://mongo1,mongo2,mongo3/?replicaSet=rs0
       #adresa Elasticsearcha, za skriptu indeks.py
       ES_URL: http://elasticsearch:9200
+      #adresa MinIO-a i pristupni podaci, za plakate
+      MINIO_ADRESA: minio:9000
+      MINIO_KORISNIK: rateit
+      MINIO_LOZINKA: rateit-lozinka
     #podaci se spremaju u mapu data na laptopu
     volumes:
       - ./data:/data
@@ -207,5 +231,6 @@ volumes:
   mongo3-data:
   rabbitmq-data:
   es-data:
+  minio-data:
 
   

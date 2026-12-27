@@ -1,5 +1,6 @@
 {% extends "osnova.html" %}
 {% block sadrzaj %}
+{% if film.plakat %}<img class="plakat" src="/plakat/{{ film._id }}" alt="Plakat filma {{ film.naziv }}" onerror="this.remove()">{% endif %}
 <h2>{{ film.naziv }} ({{ film.godina }})</h2>
 <p>{{ film.zanrovi | join(", ") }}</p>
 <p>{{ film.opis }}</p>
