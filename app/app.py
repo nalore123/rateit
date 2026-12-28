@@ -164,6 +164,15 @@ def izracunaj_prosjek(film_id):
     prosjek, broj = (round(rezultat[0]["prosjek"], 2), rezultat[0]["broj"]) if rezultat else (0, 0)
     baza["filmovi"].update_one({"_id": film_id}, {"$set": {"prosjek": prosjek, "broj_ocjena": broj}})
 
+#sinkroni nacin: prosjek i dodavanje u Elasticsearch obavljaju se prije odgovora korisniku
+def obradi_odmah(poruka):
+    izracunaj_prosjek(poruka["film_id"])
+    try:
+        es.index(index="recenzije", id=f"{poruka['film_id']}-{poruka['korisnik']}", document=poruka)
+    except Exception as greska:
+        #recenzija je vec spremljena u MongoDB, a indeks se moze ponovno izgraditi skriptom indeks.py
+        print(f"recenzija nije dodana u Elasticsearch: {greska}", flush=True)
+
 #plakat filma: aplikacija ga dohvaca iz MinIO-a i salje pregledniku
 @app.get("/plakat/<int:film_id>")
 def plakat(film_id):
@@ -204,22 +213,23 @@ def spremi_recenziju(film_id):
         upsert=True,
     )
 
+    recenzija = baza["recenzije"].find_one({"film_id": film_id, "korisnik": session["korisnik"]})
+    #poruka sadrzi cijelu recenziju, jer je treba i Elasticsearch
+    poruka = {
+        "film_id": film_id,
+        "korisnik": recenzija["korisnik"],
+        "ocjena": recenzija["ocjena"],
+        "tekst": recenzija["tekst"],
+        "vrijeme": recenzija["vrijeme"].isoformat(),
+    }
     if ASINKRONO:
-        recenzija = baza["recenzije"].find_one({"film_id": film_id, "korisnik": session["korisnik"]})
         try:
-            #poruka sadrzi cijelu recenziju, jer je treba i Elasticsearch
-            objavi({
-                "film_id": film_id,
-                "korisnik": recenzija["korisnik"],
-                "ocjena": recenzija["ocjena"],
-                "tekst": recenzija["tekst"],
-                "vrijeme": recenzija["vrijeme"].isoformat(),
-            })
+            objavi(poruka)
         except RuntimeError:
-            #ako RabbitMQ ne radi, prosjek racunamo odmah, da ne ostane netocan
-            izracunaj_prosjek(film_id)
+            #ako RabbitMQ ne radi, oba posla obavljamo odmah, da ne ostanu neobavljena
+            obradi_odmah(poruka)
     else:
-        izracunaj_prosjek(film_id)
+        obradi_odmah(poruka)
     return redirect(f"/film/{film_id}")
 
 #pretrazivanje recenzija po tekstu u Elasticsearchu
