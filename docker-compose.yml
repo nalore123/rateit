@@ -184,6 +184,24 @@ services:
     volumes:
       #plakati ostaju sacuvani i kad se kontejner obrise
       - minio-data:/data
+  #Prometheus: dohvaca i sprema metrike svih dijelova sustava
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      #podaci stariji od 7 dana brisu se, da ne zauzimaju disk
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      #konfiguracija s racunala, kontejner je moze samo citati
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    ports:
+      #web sucelje Prometheusa
+      - "9090:9090"
+    depends_on:
+      - app
+      - rabbitmq
 
   #alat koji stvara lazne podatke, ne pokrece se s docker compose up
   seed:
@@ -232,5 +250,6 @@ volumes:
   rabbitmq-data:
   es-data:
   minio-data:
+  prometheus-data:
 
   

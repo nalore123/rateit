@@ -1,0 +1,26 @@
+#opce postavke: koliko cesto Prometheus dohvaca metrike
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  #Prometheus prati i sam sebe
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  #sve kopije aplikacije: Docker za ime servisa app vraca adrese svih kopija
+  - job_name: app
+    dns_sd_configs:
+      - names: ["app"]
+        type: A
+        port: 5000
+        #koliko cesto se provjerava je li se broj kopija promijenio
+        refresh_interval: 10s
+
+  #broj poruka i potrosaca u svakom redu RabbitMQ-a
+  - job_name: rabbitmq
+    metrics_path: /metrics/detailed
+    params:
+      family: ["queue_coarse_metrics", "queue_consumer_count"]
+    static_configs:
+      - targets: ["rabbitmq:15692"]
