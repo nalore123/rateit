@@ -5,8 +5,10 @@ import socket
 from datetime import datetime, timezone
 import json
 import pika
+import time
 
-from flask import Flask, Response, abort, redirect, render_template, request, session
+from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
+from flask import Flask, Response, abort, g, redirect, render_template, request, session
 from pymongo import DESCENDING, MongoClient
 from pymongo.errors import DuplicateKeyError
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -17,6 +19,37 @@ from minio import Minio
 from minio.error import S3Error
 
 app = Flask(__name__)
+#broj zahtjeva po adresi, metodi i statusnom kodu
+ZAHTJEVI = Counter("rateit_zahtjevi", "Broj obradenih HTTP zahtjeva", ["adresa", "metoda", "status"])
+#trajanje obrade zahtjeva u sekundama, rasporedeno u razrede
+TRAJANJE = Histogram("rateit_trajanje_zahtjeva_sekunde", "Trajanje obrade HTTP zahtjeva", ["adresa"],
+                     buckets=(0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5))
+#broj spremljenih recenzija po nacinu obrade
+RECENZIJE = Counter("rateit_recenzije", "Broj spremljenih recenzija", ["nacin"])
+
+
+#prije svakog zahtjeva pamti se vrijeme pocetka
+@app.before_request
+def pocetak_mjerenja():
+    g.pocetak = time.perf_counter()
+
+
+#nakon svakog zahtjeva biljezi se adresa, status i trajanje
+@app.after_request
+def zabiljezi_zahtjev(odgovor):
+    #biljezi se pravilo adrese (npr. /film/<int:film_id>), a ne stvarna adresa, da broj oznaka ostane malen
+    adresa = request.url_rule.rule if request.url_rule else "nepoznata"
+    #/health poziva Traefik svake dvije sekunde, a /metrics Prometheus, pa se ne broje
+    if adresa not in ("/health", "/metrics") and hasattr(g, "pocetak"):
+        ZAHTJEVI.labels(adresa, request.method, odgovor.status_code).inc()
+        TRAJANJE.labels(adresa).observe(time.perf_counter() - g.pocetak)
+    return odgovor
+
+
+#adresa s koje Prometheus cita metrike
+@app.route("/metrics")
+def metrike():
+    return generate_latest(), 200, {"Content-Type": CONTENT_TYPE_LATEST}
 #tajni kljuc za potpisivanje kolacica, isti na sve tri kopije
 app.secret_key = os.environ["SECRET_KEY"]
 
@@ -225,11 +258,14 @@ def spremi_recenziju(film_id):
     if ASINKRONO:
         try:
             objavi(poruka)
+            RECENZIJE.labels("asinkrono").inc()
         except RuntimeError:
             #ako RabbitMQ ne radi, oba posla obavljamo odmah, da ne ostanu neobavljena
             obradi_odmah(poruka)
+            RECENZIJE.labels("rezervno").inc()
     else:
         obradi_odmah(poruka)
+        RECENZIJE.labels("sinkrono").inc()
     return redirect(f"/film/{film_id}")
 
 #pretrazivanje recenzija po tekstu u Elasticsearchu
