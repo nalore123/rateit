@@ -24,3 +24,8 @@ scrape_configs:
       family: ["queue_coarse_metrics", "queue_consumer_count"]
     static_configs:
       - targets: ["rabbitmq:15692"]
+
+  #stanje svakog cvora baze, preko tri exportera
+  - job_name: mongodb
+    static_configs:
+      - targets: ["mongo1-exporter:9216", "mongo2-exporter:9216", "mongo3-exporter:9216"]

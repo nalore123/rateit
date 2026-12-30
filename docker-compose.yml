@@ -203,6 +203,41 @@ services:
       - app
       - rabbitmq
 
+  #exporter cita stanje cvora mongo1 i objavljuje ga kao metrike za Prometheus
+  mongo1-exporter:
+    image: percona/mongodb_exporter:0.44.0
+    command:
+      #directConnection: spaja se samo na ovaj cvor, a ne na cijelu grupu
+      - --mongodb.uri=mongodb://mongo1:27017/?directConnection=true
+      #ukljucuje sve skupine metrika, i stanje replikacije
+      - --collect-all
+      #dodaje i metrike sa starijim, razumljivijim nazivima
+      - --compatible-mode
+    depends_on:
+      - mongo1
+    restart: unless-stopped
+
+  #isto za cvor mongo2
+  mongo2-exporter:
+    image: percona/mongodb_exporter:0.44.0
+    command:
+      - --mongodb.uri=mongodb://mongo2:27017/?directConnection=true
+      - --collect-all
+      - --compatible-mode
+    depends_on:
+      - mongo2
+    restart: unless-stopped
+
+  #isto za cvor mongo3
+  mongo3-exporter:
+    image: percona/mongodb_exporter:0.44.0
+    command:
+      - --mongodb.uri=mongodb://mongo3:27017/?directConnection=true
+      - --collect-all
+      - --compatible-mode
+    depends_on:
+      - mongo3
+    restart: unless-stopped
   #alat koji stvara lazne podatke, ne pokrece se s docker compose up
   seed:
     build: ./seed
