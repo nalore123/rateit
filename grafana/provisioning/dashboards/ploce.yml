@@ -1,0 +1,12 @@
+#ploce koje Grafana ucitava iz datoteka
+apiVersion: 1
+providers:
+  - name: rateit
+    #mapa u Grafani u kojoj se ploce prikazuju
+    folder: RateIt
+    type: file
+    options:
+      #mapa u kontejneru u kojoj su JSON datoteke s plocama
+      path: /etc/grafana/ploce
+
+  

@@ -238,6 +238,29 @@ services:
     depends_on:
       - mongo3
     restart: unless-stopped
+
+  #Grafana: prikazuje metrike iz Prometheusa na nadzornoj ploci
+  grafana:
+    image: grafana/grafana:12.0.0
+    environment:
+      #korisnik i lozinka za prijavu u web sucelje
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: rateit-lozinka
+      #nitko se ne moze sam registrirati
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      #postavke izvora podataka i ploca, samo za citanje
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      #JSON datoteke s plocama
+      - ./grafana/ploce:/etc/grafana/ploce:ro
+      #korisnici i postavke Grafane ostaju sacuvani
+      - grafana-data:/var/lib/grafana
+    ports:
+      #web sucelje: http://localhost:3000
+      - "3000:3000"
+    depends_on:
+      - prometheus
+
   #alat koji stvara lazne podatke, ne pokrece se s docker compose up
   seed:
     build: ./seed
@@ -286,5 +309,6 @@ volumes:
   es-data:
   minio-data:
   prometheus-data:
+  grafana-data:
 
   

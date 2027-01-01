@@ -1,0 +1,16 @@
+#izvori podataka koje Grafana dobiva pri pokretanju
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    #stalna oznaka, po njoj ploca zna koji izvor koristi
+    uid: prometheus
+    type: prometheus
+    #Grafana sama salje upite Prometheusu unutar Docker mreze
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    jsonData:
+      #isti razmak kao scrape_interval u prometheus.yml
+      timeInterval: 5s
+
+      
