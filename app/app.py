@@ -109,7 +109,8 @@ def objavi(poruka):
                 properties=pika.BasicProperties(delivery_mode=2, content_type="application/json"),
             )
             return
-        except AMQPError:
+        #AMQPError su greske RabbitMQ-a, a OSError mrezne greske, npr. kad se ime rabbitmq ne moze pronaci
+        except (AMQPError, OSError):
             _kanal = None
     raise RuntimeError("RabbitMQ nije dostupan")
 

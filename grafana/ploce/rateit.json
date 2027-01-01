@@ -363,9 +363,11 @@
       "targets": [
         {
           "editorMode": "code",
+          "exemplar": false,
           "expr": "mongodb_mongod_replset_my_state",
+          "instant": true,
           "legendFormat": "{{instance}}",
-          "range": true,
+          "range": false,
           "refId": "A"
         }
       ],
@@ -953,7 +955,7 @@
       "targets": [
         {
           "editorMode": "code",
-          "expr": "max by (name) (mongodb_mongod_replset_member_replication_lag)",
+          "expr": "max by (name) (min_over_time(mongodb_mongod_replset_member_replication_lag[15s]))",
           "legendFormat": "{{name}}",
           "range": true,
           "refId": "A"
@@ -1071,5 +1073,5 @@
   "timezone": "browser",
   "title": "RateIt stanje sustava",
   "uid": "176ae79d-37a9-4dfd-b07f-fa3644845a58",
-  "version": 13
+  "version": 14
 }
